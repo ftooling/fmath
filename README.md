@@ -184,8 +184,27 @@ inputs and outputs are bounded.
   Verify / Export QED actions (`action_bar`).
 - Commands backed by the `fmath` binary and an `fmath-mcp` stdio bridge.
 
-See [docs/FCODE_INTEGRATION.md](docs/FCODE_INTEGRATION.md) and
-[plugin/README.md](plugin/README.md) for install and load steps.
+See [docs/VERTICAL_PACK_V2.md](docs/VERTICAL_PACK_V2.md),
+[docs/PANEL_JSON_CONTRACT.md](docs/PANEL_JSON_CONTRACT.md),
+[docs/FCODE_INTEGRATION.md](docs/FCODE_INTEGRATION.md) and
+[plugin/README.md](plugin/README.md) for the manifest contract, panel wire
+contract, and install and load steps.
+
+## Releases
+
+Tagged releases (`v*`, starting with `v0.1.0`) are built by
+`.github/workflows/release.yml` and published on
+[GitHub Releases](https://github.com/ftooling/fmath/releases):
+
+- `fmath`: Linux x64 standalone CLI binary.
+- `fmath-mcp`: Linux x64 standalone stdio MCP server binary.
+- `fmath-plugin`: gzip-compressed tar archive of `plugin/` with a top-level
+  `fmath/` directory, ready to extract under `~/.config/fcode/plugins/`.
+- `SHA256SUMS.txt`: SHA-256 checksums for the three assets.
+
+```bash
+sha256sum -c SHA256SUMS.txt
+```
 
 ## CLI reference
 
@@ -217,11 +236,16 @@ ledger database. The default ledger is `<root>/.fmath/ledger.sqlite`.
 CARGO_BUILD_JOBS=2 cargo fmt --all -- --check
 CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings
 CARGO_BUILD_JOBS=2 cargo test --workspace
+CARGO_BUILD_JOBS=2 cargo run -q -p fmath-mcp --example schema-lock | diff -u crates/fmath-mcp/schema-lock.json -
 CARGO_BUILD_JOBS=2 cargo deny check
 zizmor .github/workflows
 actionlint .github/workflows/*.yml
-bash scripts/check-hygiene.sh
+bash scripts/check-repo-hygiene.sh
 ```
+
+The same gates are available through `just check`, `just deny`,
+`just workflows` and `just ci`. `scripts/check-hygiene.sh` remains as a
+backwards-compatible delegate to `scripts/check-repo-hygiene.sh`.
 
 Tests include exact arithmetic, polynomial equivalence, counterexample discovery,
 interval bounds, matrix/statistics, ledger invariants and persistence, Lean
@@ -231,7 +255,11 @@ JSON-RPC MCP end-to-end test, CLI end-to-end tests, and deterministic mock
 runner tests for Lean and Z3. On this build host Lean, Z3 and SymPy are not
 installed; `fmath doctor` reports that honestly.
 
-## License and hygiene
+## Contributing, security and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and
+[CHANGELOG.md](CHANGELOG.md) for contribution rules, the threat model and
+release notes.
 
 AGPL-3.0-or-later. Copyright (C) 2026 Furkan Köykıran. No AI or bot commit
 trailers. Source and comments are English-only. Em-dashes are rejected by the

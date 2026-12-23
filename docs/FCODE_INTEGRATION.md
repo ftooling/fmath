@@ -1,7 +1,9 @@
 # fcode integration
 
 `fmath` ships a v2 vertical pack at `plugin/fcode-plugin.toml` plus a stdio MCP
-server. The pack was validated against the shared `fcode` manifest contract:
+server. The pack was validated against the shared `fcode` v1.0.6 manifest
+contract documented in [VERTICAL_PACK_V2.md](VERTICAL_PACK_V2.md), and panel
+payloads follow [PANEL_JSON_CONTRACT.md](PANEL_JSON_CONTRACT.md):
 
 - top-level `name`, `version`, `description`, `capabilities`, `provide`;
 - `[vertical]` with `id`, `display_name`, `playful_name`, `tagline`,

@@ -33,6 +33,11 @@ plugin/
 docs/
 examples/
 scripts/
+  check-repo-hygiene.sh  repository hygiene gate
+  check-hygiene.sh       backwards-compatible delegate
+.github/workflows/
+  ci.yml      rust, supply-chain and workflows jobs
+  release.yml v* tag binary and plugin bundle release
 ```
 
 ## Data flow
