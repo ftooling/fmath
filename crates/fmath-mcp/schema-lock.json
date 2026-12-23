@@ -1,0 +1,16 @@
+{
+  "lock_version": 1,
+  "tools": {
+    "check_equivalence": "1f8e375dbca2487d835d97ec5e65a6773b470e2d02de5d34eef96742fd6d0a6f",
+    "eval_exact": "dd825f523973828425dab4ca3742f6eeda0af110804964f86313c31f5109a1ad",
+    "export_proof_report": "bbd592fdd1a9a8fc19c58c0d28266039a957ed138c0f7687d3c26e4c31c5965b",
+    "lean_check_proof": "7536d81c22a627903ca0bf85259be9b1694a2cd21e84d99ed90e9e84bc89b870",
+    "lean_inspect_goals": "f94da93bb839a40981d715f2d1c376adef37a6a5dc73c15eb255ea7bd9748fa0",
+    "ledger_add_claim": "df5d43948ee9947f6c8b3f7805a28a778f663fd697e4396212aaf2371807d6ee",
+    "ledger_summary": "56cd419f70efe398642c191f87d7ecca325b7314a27d14ae149e8e8c978f10ec",
+    "ledger_update_claim": "f1c2e4b8545e25a8377b825d4b820f2e0adff7f8685c0dcfe57d44d83dcc64c1",
+    "math_doctor": "f945a00e90f2e528b1872ccde2ec698c6f555bf48e25ee051672a84fca5fbd45",
+    "panel_snapshot": "c13f8e2f0690b7a17cb869a222832fa8422f3b2ec5ee44e68bbe89b4ca5bbad6",
+    "smt_check": "2a596ccf19785d276314be1305d2fb5820c57d7bc7959dcfc420c0408d92b1bd"
+  }
+}

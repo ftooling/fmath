@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Furkan Köykıran
+
+name = "fmath"
+version = "0.1.0"
+description = "Proof-carrying exact math and formal verification vertical for fcode"
+capabilities = ["commands.register", "process", "ui.panels", "vertical.mode", "mcp.bridge"]
+provide = ["fmath"]
+
+[vertical]
+id = "fmath"
+display_name = "fMath"
+playful_name = "f*ckmath"
+tagline = "Exact arithmetic, counterexamples and fail-closed formal proofs"
+accent_hex = "#3B82F6"
+accent_ink_dark = "#6BA3FF"
+accent_ink_light = "#1D5FD0"
+default_mode = "math"
+system_prompt_file = "prompts/vertical.md"
+
+[[modes]]
+id = "math"
+slash_command = "/math"
+label = "Math"
+description = "Mathematical modeling, exact rational evaluation, symbolic equivalence, counterexample search, bounds and algorithm invariant checks."
+permission_profile = "ask"
+system_prompt_append = """
+You are in /math mode. Model the problem precisely before computing. Use
+mcp__fmath__eval_exact for exact arbitrary-precision rational work and never
+accept floating-point rounding as an exact answer. Use
+mcp__fmath__check_equivalence for algebraic identities: rational-function
+normalization proves identities over the rationals, while a numerical
+counterexample refutes them. Agreement of numerical samples without a
+normalization proof or SymPy simplification is only checked_numeric, never QED.
+Record every claim with mcp__fmath__ledger_add_claim, including its assumptions.
+Use the ledger table and summary tools to keep statuses honest:
+unverified, checked_numeric, smt_unsat, qed_formal or refuted.
+"""
+default_tools = [
+  "read_file",
+  "write_file",
+  "run_command",
+  "mcp__fmath__math_doctor",
+  "mcp__fmath__eval_exact",
+  "mcp__fmath__check_equivalence",
+  "mcp__fmath__ledger_add_claim",
+  "mcp__fmath__ledger_update_claim",
+  "mcp__fmath__ledger_summary",
+]
+required_capabilities = ["commands.register", "mcp.bridge"]
+
+[[modes]]
+id = "prove"
+slash_command = "/prove"
+label = "Prove"
+description = "Strict formal verification loop over Lean 4 and Z3 SMT-LIB2 with goal-state iteration and a zero-sorry QED gate."
+permission_profile = "ask"
+system_prompt_append = """
+You are in /prove mode. State the theorem, its assumptions and the exact formal
+encoding before attempting a proof. Iterate with mcp__fmath__lean_inspect_goals
+and mcp__fmath__lean_check_proof, or encode the proof obligation as an SMT-LIB2
+negation for mcp__fmath__smt_check. A Lean QED requires a clean compiler exit,
+no sorry or admit anywhere, a named theorem or lemma, a #print axioms report for
+every named declaration, and only approved axioms (propext, Classical.choice,
+Quot.sound by default). sorryAx, admit, native_decide trust axioms, unapproved
+axioms, timeouts and anonymous example-only files never count as QED. A Z3 sat
+result is a counterexample model, unsat is smt_unsat when the script checked the
+negated goal, and unknown is not a proof. Never fabricate a proof or claim a
+backend is installed when math_doctor reports it unavailable. Promote claims
+only through stored proof attempts and export the QED report with
+mcp__fmath__export_proof_report.
+"""
+default_tools = [
+  "read_file",
+  "write_file",
+  "run_command",
+  "mcp__fmath__math_doctor",
+  "mcp__fmath__lean_check_proof",
+  "mcp__fmath__lean_inspect_goals",
+  "mcp__fmath__smt_check",
+  "mcp__fmath__ledger_add_claim",
+  "mcp__fmath__ledger_update_claim",
+  "mcp__fmath__ledger_summary",
+  "mcp__fmath__export_proof_report",
+]
+required_capabilities = ["commands.register", "mcp.bridge"]
+
+[[commands]]
+name = "math-panel-status"
+description = "Return the Proof Status Badge status_ledger JSON for fcode panels."
+executable = "fmath"
+args = ["panel", "status_ledger"]
+
+[[commands]]
+name = "math-panel-goals"
+description = "Return the active proof goals table JSON for fcode panels."
+executable = "fmath"
+args = ["panel", "table", "--view", "goals"]
+
+[[commands]]
+name = "math-panel-ledger"
+description = "Return the claim ledger table JSON for fcode panels."
+executable = "fmath"
+args = ["panel", "table", "--view", "ledger"]
+
+[[commands]]
+name = "math-doctor"
+description = "Report honest availability of the exact engine, Lean 4, Z3 and SymPy."
+executable = "fmath"
+args = ["doctor", "--json"]
+
+[[commands]]
+name = "math-verify"
+description = "Verify a Lean 4 proof file under the fail-closed QED gate."
+executable = "fmath"
+args = ["verify-lean", "--json"]
+
+[[commands]]
+name = "math-verify-smt"
+description = "Run an SMT-LIB2 file under Z3 with bounded resources."
+executable = "fmath"
+args = ["verify-smt", "--json"]
+
+[[commands]]
+name = "math-export"
+description = "Export the verification ledger as json, jsonl or markdown."
+executable = "fmath"
+args = ["ledger", "export"]
+
+[[commands]]
+name = "math-summary"
+description = "Print claim and proof-attempt counts as JSON."
+executable = "fmath"
+args = ["ledger", "summary", "--json"]
+
+[[mcp_bridges]]
+name = "fmath"
+command = "fmath-mcp"
+args = ["--ledger", ".fmath/ledger.sqlite"]
+
+[[ui_panels]]
+id = "proof_status_badge"
+title = "Proof Status Badge"
+slot = "topbar_badge"
+kind = "status_ledger"
+source_command = "math-panel-status"
+refresh_on = "turn_end"
+
+[[ui_panels]]
+id = "proof_goals"
+title = "Active Proof Goals"
+slot = "inspector"
+kind = "table"
+source_command = "math-panel-goals"
+refresh_on = "turn_end"
+
+[[ui_panels]]
+id = "claim_ledger"
+title = "Claim Ledger"
+slot = "workbench_tab"
+kind = "table"
+source_command = "math-panel-ledger"
+refresh_on = "turn_end"
+
+[[ui_panels]]
+id = "qed_actions"
+title = "Verify / Export QED"
+slot = "inspector"
+kind = "action_bar"
+refresh_on = "manual"
+actions = [
+  { id = "verify", label = "Verify with Lean or Z3 (/prove)", command = "/prove", args = [] },
+  { id = "math-mode", label = "Open /math mode", command = "/math", args = [] },
+  { id = "export-qed", label = "Export QED report", command = "math-export", args = ["--format", "markdown"] },
+  { id = "doctor", label = "Check backends", command = "math-doctor", args = [] },
+]

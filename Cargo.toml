@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Furkan Köykıran
+
+[workspace]
+resolver = "3"
+members = ["crates/fmath-core", "crates/fmath-mcp", "crates/fmath-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Proof-carrying exact math and formal verification vertical for fcode"
+repository = "https://github.com/ftooling/fmath"
+authors = ["Furkan Köykıran <furkankoykiran@gmail.com>"]
+rust-version = "1.90"
+
+[workspace.dependencies]
+fmath-core = { path = "crates/fmath-core" }
+fmath-mcp = { path = "crates/fmath-mcp" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = { version = "1", features = ["derive"] }
+jiff = { version = "1", features = ["serde"] }
+thiserror = "2"
+sha2 = "0.10"
+tempfile = "3"
+toml = "1"
+rusqlite = { version = "0.44", features = ["bundled"] }
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+clap = { version = "4", features = ["derive"] }
+rmcp = { version = "3.14", default-features = false, features = [
+  "base64",
+  "macros",
+  "server",
+  "schemars",
+  "transport-async-rw",
+  "transport-io",
+] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
