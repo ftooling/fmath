@@ -71,8 +71,8 @@ shorter 15 second panel timeout and the 256 KiB payload cap. Lean and Z3 calls
 inside `fmath-mcp` have their own timeouts and use the workspace ledger at
 `.fmath/ledger.sqlite`.
 
-See `docs/FCODE_INTEGRATION.md` for two fcode v1.0.6 integration caveats:
-panel commands run in the session workspace while the MCP bridge currently
-inherits the daemon working directory, and the fcode daemon passes only `PATH`
-and `HOME` to plugin processes, so `FMATH_*` backend overrides need backend
-binaries on `PATH` (or a direct stdio launch) inside fcode.
+See `docs/FCODE_INTEGRATION.md` for fcode integration notes: `fcode` v1.0.6+
+forwards the canonical session workspace `cwd` to vertical MCP bridges (older
+builds inherit the daemon working directory), and the fcode daemon passes only
+`PATH` and `HOME` to plugin processes, so `FMATH_*` backend overrides need
+backend binaries on `PATH` (or a direct stdio launch) inside fcode.

@@ -113,18 +113,19 @@ args = ["--ledger", ".fmath/ledger.sqlite"]
 tool returns the same panel payloads as the CLI panel commands and can be used
 as a `source_mcp_tool` instead of a command when a session is available.
 
-### Working-directory caveat in fcode v1.0.6
+### Bridge working directory
 
-Panel source commands run with the session workspace as their current directory
-(`plugins_api.rs` sets `current_dir(&workspace)`), so `fmath panel ...` opens
-`<workspace>/.fmath/ledger.sqlite`. In the inspected fcode v1.0.6 code the MCP
-stdio client spawns bridge children **without** a `current_dir`, so `fmath-mcp`
-inherits the daemon process working directory instead. For one workspace per
-daemon, start the daemon from that workspace root so panel commands and MCP
-tools share the same ledger. If one daemon serves sessions in several
-workspaces, the MCP bridge ledger can differ from the panel ledger until fcode
-forwards the session working directory to bridge children. This is an upstream
-fcode integration gap; `fmath` documents it rather than hiding it.
+`fcode` v1.0.6 and newer forward the canonical session workspace `cwd` to
+vertical MCP bridges. Both panel source commands and the `fmath-mcp` stdio
+bridge therefore run with the session workspace as their current directory and
+open `<workspace>/.fmath/ledger.sqlite`, so panel payloads and MCP tools share
+the same ledger even when one daemon serves sessions in several workspaces.
+
+Older `fcode` builds do not pass a working directory to bridge children;
+`fmath-mcp` then inherits the daemon process working directory while panel
+source commands still use the session workspace. On those builds, start the
+daemon from the workspace root when it serves a single workspace, or expect the
+MCP bridge ledger to differ from the panel ledger across multiple workspaces.
 
 ### Environment caveat in fcode v1.0.6
 
