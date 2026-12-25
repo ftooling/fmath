@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Furkan Köykıran
+inheritance: true
+
+reviews:
+  tools:
+    clippy:
+      enabled: false
+    osvScanner:
+      enabled: true
+  path_instructions:
+    - path: "crates/**/*.rs"
+      instructions: |
+        Use `jiff` for date/time work (`chrono` is banned). Keep `rmcp` pinned at `=3.14.0` unless explicitly upgraded with schema lock updates.
+        For interval arithmetic, verify soundness across negative bounds, even powers, and zero crossings.
+        Ensure SQLite ledgers enable WAL mode and `synchronous=NORMAL` where applicable, and subprocesses (e.g., SymPy helpers) are cleanly reaped on shutdown or error.
+    - path: "plugin/**"
+      instructions: |
+        Keep MCP manifests, tool descriptions, and plugin metadata truthful and aligned with the actual CLI/MCP binary contract.
