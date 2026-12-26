@@ -20,6 +20,8 @@ OPTIONS:
     --root <PATH>      Workspace root (default: current directory)
     --ledger <PATH>    Ledger path; relative paths resolve inside the workspace
                        (default: .fmath/ledger.sqlite)
+    --print-schema-lock Print the SHA-256 tool schema lock JSON and exit
+    --print-panel <KIND> Print one declarative panel JSON payload and exit
     --version          Print the version and exit
     -h, --help         Print this help and exit
 ";
@@ -46,6 +48,35 @@ fn parse_args() -> Result<Option<Options>, String> {
                     args.next()
                         .ok_or_else(|| "--ledger requires a path".to_string())?,
                 );
+            }
+            "--print-schema-lock" => {
+                let specs = fmath_mcp::tool_specs().map_err(|error| error.to_string())?;
+                println!("{}", fmath_mcp::render_lock(&specs)?);
+                return Ok(None);
+            }
+            "--print-panel" => {
+                let kind_raw = args
+                    .next()
+                    .ok_or_else(|| "--print-panel requires a panel kind".to_string())?;
+                let kind: fmath_core::PanelKind = kind_raw
+                    .parse()
+                    .map_err(|e: fmath_core::FmathError| e.to_string())?;
+                let ledger = fmath_core::Ledger::open_in_memory().map_err(|e| e.to_string())?;
+                let doctor =
+                    fmath_core::DoctorReport::detect(&root, std::path::Path::new(":memory:"));
+                let value = fmath_core::build_panel(
+                    kind,
+                    fmath_core::TableView::Ledger,
+                    None,
+                    &ledger,
+                    &doctor,
+                )
+                .map_err(|e| e.to_string())?;
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?
+                );
+                return Ok(None);
             }
             "--version" => {
                 println!("fmath-mcp {}", env!("CARGO_PKG_VERSION"));

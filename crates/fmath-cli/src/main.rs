@@ -925,10 +925,32 @@ fn dispatch(cli: Cli) -> Result<ExitCode, FmathError> {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    let json_error = matches!(
+        &cli.command,
+        Command::VerifyLean { json: true, .. }
+            | Command::VerifySmt { json: true, .. }
+            | Command::Doctor { json: true, .. }
+            | Command::Eval { json: true, .. }
+            | Command::CheckEquiv { json: true, .. }
+            | Command::InspectGoals { json: true, .. }
+            | Command::Stats { json: true, .. }
+            | Command::Bounds { json: true, .. }
+    );
     match dispatch(cli) {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("fmath: {error}");
+            if json_error {
+                let payload = serde_json::json!({
+                    "ok": false,
+                    "error": {
+                        "code": fmath_core::code_for(&error),
+                        "message": error.to_string(),
+                    }
+                });
+                println!("{payload}");
+            } else {
+                eprintln!("fmath: {error}");
+            }
             ExitCode::from(1)
         }
     }

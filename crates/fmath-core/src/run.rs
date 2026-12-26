@@ -151,15 +151,19 @@ pub fn run_bounded(spec: &RunSpec) -> Result<RunOutput, FmathError> {
     let stderr = child.stderr.take();
     let stdin = child.stdin.take();
     let limit = spec.max_output_bytes;
+    let (stdout_tx, stdout_rx) = std::sync::mpsc::channel();
     let stdout_handle = std::thread::spawn(move || {
-        stdout
+        let out = stdout
             .map(|pipe| read_limited(pipe, limit))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        let _ = stdout_tx.send(out);
     });
+    let (stderr_tx, stderr_rx) = std::sync::mpsc::channel();
     let stderr_handle = std::thread::spawn(move || {
-        stderr
+        let out = stderr
             .map(|pipe| read_limited(pipe, limit))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        let _ = stderr_tx.send(out);
     });
     let stdin_bytes = spec.stdin_data.clone();
     let stdin_handle = std::thread::spawn(move || {
@@ -187,9 +191,18 @@ pub fn run_bounded(spec: &RunSpec) -> Result<RunOutput, FmathError> {
             }
         }
     };
-    let (stdout_bytes, stdout_truncated) = stdout_handle.join().unwrap_or_default();
-    let (stderr_bytes, stderr_truncated) = stderr_handle.join().unwrap_or_default();
-    let _ = stdin_handle.join();
+    let drain_wait = if timed_out {
+        Duration::from_secs(2)
+    } else {
+        Duration::from_secs(5)
+    };
+    let (stdout_bytes, stdout_truncated) = stdout_rx.recv_timeout(drain_wait).unwrap_or_default();
+    let (stderr_bytes, stderr_truncated) = stderr_rx.recv_timeout(drain_wait).unwrap_or_default();
+    if !timed_out {
+        let _ = stdout_handle.join();
+        let _ = stderr_handle.join();
+        let _ = stdin_handle.join();
+    }
     Ok(RunOutput {
         exit_code: if timed_out {
             None

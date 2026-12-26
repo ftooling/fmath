@@ -124,7 +124,11 @@ impl Interval {
         self.mul(&reciprocal)
     }
 
-    /// Interval power for a non-negative integer exponent.
+    /// Exact interval range for a non-negative integer exponent.
+    ///
+    /// Handles even exponents spanning zero tightly (`[0, max(lo^n, hi^n)]`)
+    /// and odd exponents monotonically (`[lo^n, hi^n]`) instead of naive
+    /// repeated multiplication, which loses sign correlation.
     ///
     /// # Errors
     ///
@@ -136,19 +140,35 @@ impl Interval {
                 "interval exponent {exponent} exceeds 64"
             )));
         }
-        let mut result = Self::point(Rational::one());
-        let mut base = self.clone();
-        let mut exp = exponent;
-        while exp > 0 {
-            if exp & 1 == 1 {
-                result = result.mul(&base)?;
-            }
-            exp >>= 1;
-            if exp > 0 {
-                base = base.mul(&base)?;
-            }
+        if exponent == 0 {
+            return Ok(Self::point(Rational::one()));
         }
-        Ok(result)
+        if exponent == 1 {
+            return Ok(self.clone());
+        }
+        let lo_pow = rational_pow_u32(&self.lo, exponent)?;
+        let hi_pow = rational_pow_u32(&self.hi, exponent)?;
+        if exponent.is_multiple_of(2) {
+            let zero = Rational::zero();
+            if self.lo <= zero && self.hi >= zero {
+                Ok(Self {
+                    lo: zero,
+                    hi: lo_pow.max(hi_pow),
+                })
+            } else {
+                let (lo, hi) = if lo_pow <= hi_pow {
+                    (lo_pow, hi_pow)
+                } else {
+                    (hi_pow, lo_pow)
+                };
+                Ok(Self { lo, hi })
+            }
+        } else {
+            Ok(Self {
+                lo: lo_pow,
+                hi: hi_pow,
+            })
+        }
     }
 
     /// Exact range for `abs(self)`.
@@ -450,6 +470,22 @@ pub fn check_bounds(
 
 const TOLERANCE: f64 = 1e-9;
 
+fn rational_pow_u32(value: &Rational, exponent: u32) -> Result<Rational, FmathError> {
+    let mut result = Rational::one();
+    let mut base = value.clone();
+    let mut exp = exponent;
+    while exp > 0 {
+        if exp & 1 == 1 {
+            result = result.mul(&base)?;
+        }
+        exp >>= 1;
+        if exp > 0 {
+            base = base.mul(&base)?;
+        }
+    }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -498,5 +534,29 @@ mod tests {
         let unknown =
             check_bounds("x^2 - x", &domain, Some(Rational::from_i64(0)), None).expect("bounds");
         assert_eq!(unknown.status, "unknown");
+    }
+
+    #[test]
+    fn pow_u32_handles_even_powers_spanning_zero_and_odd_powers() {
+        let spanning = interval("-2", "3");
+        assert_eq!(spanning.pow_u32(0).expect("pow0"), interval("1", "1"));
+        assert_eq!(spanning.pow_u32(1).expect("pow1"), spanning);
+        assert_eq!(spanning.pow_u32(2).expect("pow2"), interval("0", "9"));
+        assert_eq!(spanning.pow_u32(3).expect("pow3"), interval("-8", "27"));
+        assert_eq!(spanning.pow_u32(4).expect("pow4"), interval("0", "81"));
+
+        let negative = interval("-3", "-1");
+        assert_eq!(negative.pow_u32(2).expect("neg pow2"), interval("1", "9"));
+        assert_eq!(
+            negative.pow_u32(3).expect("neg pow3"),
+            interval("-27", "-1")
+        );
+
+        let domain = BTreeMap::from([("x".to_string(), interval("-2", "3"))]);
+        let proven =
+            check_bounds("x^2", &domain, Some(Rational::from_i64(0)), None).expect("x^2 >= 0");
+        assert!(proven.proven, "x^2 >= 0 on [-2, 3] must be proven");
+        assert_eq!(proven.interval.lo, "0");
+        assert_eq!(proven.interval.hi, "9");
     }
 }

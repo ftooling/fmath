@@ -4,8 +4,18 @@
 name = "fmath"
 version = "0.1.0"
 description = "Proof-carrying exact math and formal verification vertical for fcode"
-capabilities = ["commands.register", "process", "ui.panels", "vertical.mode", "mcp.bridge"]
+capabilities = [
+  "commands.register",
+  "process",
+  "ui.panels",
+  "vertical.mode",
+  "mcp.bridge",
+  "tools.register",
+  "middleware.tool",
+]
+inject = ["tools", "commands"]
 provide = ["fmath"]
+schema_version = 2
 
 [vertical]
 id = "fmath"
@@ -132,6 +142,20 @@ name = "math-summary"
 description = "Print claim and proof-attempt counts as JSON."
 executable = "fmath"
 args = ["ledger", "summary", "--json"]
+
+[[tools]]
+name = "fmath_doctor"
+description = "Report honest availability of the exact engine, Lean 4, Z3 and SymPy."
+executable = "fmath"
+args = ["doctor", "--json"]
+parameters = { type = "object", properties = {}, additionalProperties = false }
+
+[[middlewares]]
+hook = "pre_tool"
+tool_pattern = "run_command"
+action = "annotate"
+arg_contains = "lean"
+message = "fmath: verify Lean theorems through the fail-closed QED gate and never accept sorry/admit."
 
 [[mcp_bridges]]
 name = "fmath"
