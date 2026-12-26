@@ -15,14 +15,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: release
+  verify:
+    name: verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write
-    env:
-      CARGO_BUILD_JOBS: "2"
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -31,33 +29,113 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          toolchain: stable
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        env:
+          CARGO_BUILD_JOBS: "2"
+        run: cargo test --locked --workspace
       - name: Repository hygiene
         run: bash scripts/check-repo-hygiene.sh
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          - os: macos-15
+            target: aarch64-apple-darwin
+            archive: tar.gz
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: ${{ matrix.target }}
       - name: Build release binaries
-        run: cargo build --release --locked --workspace --bins
-      - name: Assemble release assets
+        env:
+          CARGO_BUILD_JOBS: "2"
+        run: cargo build --release --locked --target "${{ matrix.target }}" --workspace --bins
+      - name: Package Unix archive
+        if: matrix.archive == 'tar.gz'
+        shell: bash
         run: |
           set -euo pipefail
-          rm -rf dist
-          mkdir -p dist/bundle/fmath
-          install -m 0755 target/release/fmath dist/fmath
-          install -m 0755 target/release/fmath-mcp dist/fmath-mcp
-          cp -R plugin/. dist/bundle/fmath/
-          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -czf dist/fmath-plugin -C dist/bundle fmath
-          rm -rf dist/bundle
-          (cd dist && sha256sum fmath fmath-mcp fmath-plugin > SHA256SUMS.txt)
+          name="fmath-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          mkdir -p "dist/${name}/plugin"
+          install -m 0755 "target/${{ matrix.target }}/release/fmath" "dist/${name}/fmath"
+          install -m 0755 "target/${{ matrix.target }}/release/fmath-mcp" "dist/${name}/fmath-mcp"
+          cp -R plugin/. "dist/${name}/plugin/"
+          cp README.md LICENSE CHANGELOG.md "dist/${name}/"
+          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C dist -czf "dist/${name}.tar.gz" "${name}"
+          rm -rf "dist/${name}"
+      - name: Package Windows archive
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $name = "fmath-$($env:GITHUB_REF_NAME)-${{ matrix.target }}"
+          $stage = Join-Path "dist" $name
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage "plugin") | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/fmath.exe" (Join-Path $stage "fmath.exe")
+          Copy-Item "target/${{ matrix.target }}/release/fmath-mcp.exe" (Join-Path $stage "fmath-mcp.exe")
+          Copy-Item -Recurse "plugin/*" (Join-Path $stage "plugin")
+          Copy-Item "README.md","LICENSE","CHANGELOG.md" $stage
+          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -Force
+          Remove-Item -Recurse -Force $stage
+      - name: Upload artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fmath-${{ matrix.target }}
+          path: dist/fmath-*
+
+  publish:
+    name: publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum fmath-* > SHA256SUMS.txt)
           (cd dist && sha256sum -c SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" \
-            dist/fmath dist/fmath-mcp dist/fmath-plugin dist/SHA256SUMS.txt \
-            --repo "$REPO" \
-            --title "fmath $TAG" \
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/fmath-* dist/SHA256SUMS.txt \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "fmath ${GITHUB_REF_NAME}" \
             --verify-tag \
             --generate-notes
