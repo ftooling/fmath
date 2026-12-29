@@ -2,6 +2,11 @@
 
 Thanks for improving `fmath`.
 
+The shared way of working (issues, `/assign` and `/unassign`, pull requests,
+review and merge) is defined once in the organization
+[CONTRIBUTING.md](https://github.com/ftooling/.github/blob/main/CONTRIBUTING.md).
+This file holds only the technical rules for `fmath`.
+
 ## Development checks
 
 ```bash
@@ -47,11 +52,9 @@ cargo run -q -p fmath-mcp --example schema-lock | diff -u crates/fmath-mcp/schem
   256 KiB.
 - No shell construction in CLI, MCP or plugin processes. Argument vectors only.
 - No em-dash characters (U+2014) in source, docs, comments or commits.
-- Commit identity is a human author; no AI or bot trailers.
 - Add tests for every behavior change. New proof, ledger or boundary behavior
   needs positive and negative coverage.
-- Do not put personal absolute paths or real credentials in repository files.
-  Tests use synthetic fixtures.
+- Tests use synthetic fixtures.
 
 ## License
 
