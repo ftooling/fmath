@@ -17,10 +17,16 @@ note() {
   fail=1
 }
 
-excludes=(--exclude-dir=.git --exclude-dir=target --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=__pycache__)
+# `.git` is a directory in a normal checkout but a gitdir pointer file in a git
+# worktree, so both spellings are excluded from content scans.
+excludes=(--exclude-dir=.git --exclude=.git --exclude-dir=target --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=__pycache__)
 
-# 1. Zero em-dashes (U+2014) in any text file outside build/vendor dirs.
-emdash=$'\u2014'
+# 1. Zero em-dashes (U+2014) in any text file outside build/vendor dirs. The
+# pattern is built from the raw UTF-8 bytes (octal escapes, same form as the
+# sibling hygiene scripts) because bash 3.2 and non-UTF-8 locales keep the
+# $'\u2014' form as literal ASCII text, which makes grep below match
+# this script itself instead of real em-dashes.
+emdash=$'\342\200\224'
 hits="$(grep -rIl "${excludes[@]}" -- "$emdash" . 2>/dev/null || true)"
 if [ -n "$hits" ]; then
   note "em-dash (U+2014) found in:"
