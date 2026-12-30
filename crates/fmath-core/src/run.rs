@@ -110,12 +110,18 @@ pub fn run_bounded(spec: &RunSpec) -> Result<RunOutput, FmathError> {
         .stderr(Stdio::piped());
     // Scrub ambient environment variables so child tools never inherit API keys
     // or unrelated secrets. Only loader/toolchain/home variables are preserved.
-    #[cfg(unix)]
+    // `ComSpec` and `PATHEXT` are kept on Windows because starting a `.cmd`
+    // tool through `CreateProcess` resolves `cmd.exe` from `ComSpec`, and
+    // `USERPROFILE` is the Windows counterpart of `HOME`.
     {
         command.env_clear();
         for key in [
             "PATH",
             "HOME",
+            "SystemRoot",
+            "ComSpec",
+            "PATHEXT",
+            "USERPROFILE",
             "TMPDIR",
             "TMP",
             "TEMP",
@@ -218,16 +224,32 @@ pub fn run_bounded(spec: &RunSpec) -> Result<RunOutput, FmathError> {
 }
 
 /// Find a bare executable name on `PATH`.
+///
+/// Executables carry the platform executable suffix (for example `.exe` on
+/// Windows), so the bare name and the suffixed spelling are both probed.
 #[must_use]
 pub fn find_in_path(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     for directory in std::env::split_paths(&path) {
-        let candidate = directory.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
+        for candidate_name in executable_names(name) {
+            let candidate = directory.join(candidate_name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
         }
     }
     None
+}
+
+/// Candidate file names for `name`: the bare name and the name with the
+/// platform executable suffix appended.
+fn executable_names(name: &str) -> Vec<String> {
+    let mut names = vec![name.to_string()];
+    let suffix = std::env::consts::EXE_SUFFIX;
+    if !suffix.is_empty() {
+        names.push(format!("{name}{suffix}"));
+    }
+    names
 }
 
 /// Read a bounded text file.

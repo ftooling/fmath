@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Furkan Köykıran
 
 //! End-to-end CLI tests, including deterministic mock Lean and Z3 runners.
+//!
+//! The mock backends are `sh` scripts on Unix and macOS and batch scripts on
+//! Windows, so the real mock Lean and mock Z3 flows run on every platform.
 
-#![cfg(unix)]
-
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -13,6 +13,8 @@ use fmath_core::{PanelKind, validate_panel_value};
 use serde_json::Value;
 
 fn fmath(root: &Path, ledger: &Path, args: &[&str], envs: &[(&str, &Path)]) -> Output {
+    // `CARGO_BIN_EXE_*` already carries `std::env::consts::EXE_SUFFIX`, so the
+    // same lookup finds `fmath` on Unix and macOS and `fmath.exe` on Windows.
     let mut command = Command::new(env!("CARGO_BIN_EXE_fmath"));
     command
         .current_dir(root)
@@ -38,7 +40,9 @@ fn json_stdout(output: &Output) -> Value {
     serde_json::from_slice(&output.stdout).expect("valid JSON stdout")
 }
 
+#[cfg(unix)]
 fn write_script(dir: &Path, name: &str, body: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
     let path = dir.join(name);
     std::fs::write(&path, body).expect("write script");
     let mut permissions = std::fs::metadata(&path).expect("metadata").permissions();
@@ -47,6 +51,15 @@ fn write_script(dir: &Path, name: &str, body: &str) -> PathBuf {
     path
 }
 
+#[cfg(not(unix))]
+fn write_script(dir: &Path, name: &str, body: &str) -> PathBuf {
+    // Batch scripts are parsed line by line and expect CRLF line endings.
+    let path = dir.join(name);
+    std::fs::write(&path, body.replace('\n', "\r\n")).expect("write script");
+    path
+}
+
+#[cfg(unix)]
 fn mock_lean(dir: &Path) -> PathBuf {
     write_script(
         dir,
@@ -68,6 +81,29 @@ exit 0
     )
 }
 
+#[cfg(not(unix))]
+fn mock_lean(dir: &Path) -> PathBuf {
+    write_script(
+        dir,
+        "mock-lean.cmd",
+        r#"@echo off
+if not "%~1"=="--version" goto source
+echo Lean (version 4.21.0, mock)
+exit /b 0
+:source
+findstr /c:"mock-sorry" %1 >nul 2>nul
+if %errorlevel% equ 0 goto sorry
+echo 'demo' depends on axioms: [propext, Classical.choice, Quot.sound]
+exit /b 0
+:sorry
+echo %~1:2:0: warning: declaration uses 'sorry'>&2
+echo 'demo' depends on axioms: [sorryAx]>&2
+exit /b 0
+"#,
+    )
+}
+
+#[cfg(unix)]
 fn mock_z3(dir: &Path) -> PathBuf {
     write_script(
         dir,
@@ -94,10 +130,44 @@ exit 0
     )
 }
 
+#[cfg(not(unix))]
+fn mock_z3(dir: &Path) -> PathBuf {
+    write_script(
+        dir,
+        "mock-z3.cmd",
+        r#"@echo off
+if not "%~1"=="--version" goto last
+echo Z3 version 4.15.0 - 64 bit (mock)
+exit /b 0
+:last
+set "script="
+:argloop
+if "%~1"=="" goto source
+set "script=%~1"
+shift
+goto argloop
+:source
+findstr /c:"mock-unsat" "%script%" >nul 2>nul
+if %errorlevel% equ 0 goto unsat
+findstr /c:"(get-model)" "%script%" >nul 2>nul
+if %errorlevel% equ 0 goto model
+echo sat
+exit /b 0
+:unsat
+echo unsat
+exit /b 0
+:model
+echo sat
+echo (model (define-fun x () Int 5))
+exit /b 0
+"#,
+    )
+}
+
 #[test]
 fn cli_native_tools_and_panels_work() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let ledger = dir.path().join(":memory:");
+    let ledger = dir.path().join("native.sqlite");
 
     let doctor = json_stdout(&fmath(dir.path(), &ledger, &["doctor", "--json"], &[]));
     assert_eq!(doctor["native"]["available"], true);

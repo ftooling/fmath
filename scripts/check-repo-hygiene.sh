@@ -17,7 +17,9 @@ note() {
   fail=1
 }
 
-excludes=(--exclude-dir=.git --exclude-dir=target --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=__pycache__)
+# `.git` is a directory in a normal checkout but a gitdir pointer file in a git
+# worktree, so both spellings are excluded from content scans.
+excludes=(--exclude-dir=.git --exclude=.git --exclude-dir=target --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=__pycache__)
 
 # 1. Zero em-dashes (U+2014) in any text file outside build/vendor dirs.
 emdash=$'\u2014'
